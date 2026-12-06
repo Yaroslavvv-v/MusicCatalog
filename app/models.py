@@ -1,4 +1,5 @@
 from datetime import datetime
+
 from sqlalchemy import (
     Boolean,
     Column,
@@ -10,9 +11,10 @@ from sqlalchemy import (
     Text,
 )
 from sqlalchemy.orm import relationship
+
 from app.database import Base
 
-# Таблица связи многие-ко-многим (Плейлисты <-> Треки)
+
 playlist_tracks = Table(
     "playlist_tracks",
     Base.metadata,
@@ -30,9 +32,17 @@ class User(Base):
     email = Column(String(150), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
+    is_admin = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     playlists = relationship("Playlist", back_populates="owner", cascade="all, delete-orphan")
+
+
+class RevokedToken(Base):
+    __tablename__ = "revoked_tokens"
+
+    jti = Column(String(64), primary_key=True)
+    expires_at = Column(DateTime, nullable=False, index=True)
 
 
 class Artist(Base):
@@ -66,6 +76,7 @@ class Playlist(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     title = Column(String(150), nullable=False)
+    description = Column(Text, nullable=True)
     is_public = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
