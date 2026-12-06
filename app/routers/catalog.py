@@ -1,124 +1,109 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
-from ..database import get_db
-from .. import models, schemas
+from app.database import get_db
+from app.models import Artist, Playlist, Track, User
+from app.schemas import (
+    ArtistCreate,
+    ArtistRead,
+    PlaylistCreate,
+    PlaylistRead,
+    TrackCreate,
+    TrackRead,
+    UserCreate,
+    UserRead,
+)
+from app.security import hash_password
 
-router = APIRouter(tags=["Catalog"])
+router = APIRouter(prefix="/api", tags=["MusicCatalog"])
 
 
-def commit_changes(db: Session):
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status_code=409, detail="Запись с такими данными уже существует или нарушено ограничение базы данных")
-
-@router.post("/users", response_model=schemas.UserOut, status_code=201)
-def create_user(data: schemas.UserCreate, db: Session = Depends(get_db)):
-    user = models.User(**data.model_dump())
+@router.post("/users", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+def create_user(payload: UserCreate, db: Session = Depends(get_db)):
+    if db.query(User).filter((User.email == payload.email) | (User.username == payload.username)).first():
+        raise HTTPException(status_code=400, detail="Пользователь с таким email или логином уже существует")
+    user = User(
+        username=payload.username,
+        email=payload.email,
+        password_hash=hash_password(payload.password),
+    )
     db.add(user)
-    commit_changes(db)
+    db.commit()
     db.refresh(user)
     return user
 
-@router.get("/users", response_model=list[schemas.UserOut])
-def list_users(db: Session = Depends(get_db)):
-    return db.scalars(select(models.User).order_by(models.User.id)).all()
 
-@router.post("/artists", response_model=schemas.ArtistOut, status_code=201)
-def create_artist(data: schemas.ArtistCreate, db: Session = Depends(get_db)):
-    artist = models.Artist(**data.model_dump())
+@router.get("/users", response_model=List[UserRead])
+def list_users(db: Session = Depends(get_db)):
+    return db.query(User).all()
+
+
+@router.post("/artists", response_model=ArtistRead, status_code=status.HTTP_201_CREATED)
+def create_artist(payload: ArtistCreate, db: Session = Depends(get_db)):
+    artist = Artist(**payload.model_dump())
     db.add(artist)
-    commit_changes(db)
+    db.commit()
     db.refresh(artist)
     return artist
 
-@router.get("/artists", response_model=list[schemas.ArtistOut])
-def list_artists(name: str | None = None, db: Session = Depends(get_db)):
-    query = select(models.Artist)
-    if name:
-        query = query.where(models.Artist.name.ilike(f"%{name}%"))
-    return db.scalars(query.order_by(models.Artist.name)).all()
 
-@router.post("/tracks", response_model=schemas.TrackOut, status_code=201)
-def create_track(data: schemas.TrackCreate, db: Session = Depends(get_db)):
-    if not db.get(models.Artist, data.artist_id):
+@router.get("/artists", response_model=List[ArtistRead])
+def list_artists(name: Optional[str] = None, db: Session = Depends(get_db)):
+    q = db.query(Artist)
+    if name:
+        q = q.filter(Artist.name.ilike(f"%{name}%"))
+    return q.all()
+
+
+@router.post("/tracks", response_model=TrackRead, status_code=status.HTTP_201_CREATED)
+def create_track(payload: TrackCreate, db: Session = Depends(get_db)):
+    if not db.query(Artist).filter(Artist.id == payload.artist_id).first():
         raise HTTPException(status_code=404, detail="Исполнитель не найден")
-    track = models.Track(**data.model_dump())
+    track = Track(**payload.model_dump())
     db.add(track)
-    commit_changes(db)
+    db.commit()
     db.refresh(track)
     return track
 
-@router.get("/tracks", response_model=list[schemas.TrackOut])
+
+@router.get("/tracks", response_model=List[TrackRead])
 def list_tracks(
-    search: str | None = None,
-    artist_id: int | None = None,
-    genre: str | None = None,
-    limit: int = Query(default=50, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    search: Optional[str] = None,
+    artist_id: Optional[int] = None,
+    genre: Optional[str] = None,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    query = select(models.Track)
+    q = db.query(Track)
     if search:
-        query = query.where(models.Track.title.ilike(f"%{search}%"))
+        q = q.filter(Track.title.ilike(f"%{search}%"))
     if artist_id:
-        query = query.where(models.Track.artist_id == artist_id)
+        q = q.filter(Track.artist_id == artist_id)
     if genre:
-        query = query.where(models.Track.genre.ilike(f"%{genre}%"))
-    return db.scalars(query.order_by(models.Track.id).limit(limit).offset(offset)).all()
+        q = q.filter(Track.genre.ilike(f"%{genre}%"))
+    return q.offset(offset).limit(limit).all()
 
-@router.get("/tracks/{track_id}", response_model=schemas.TrackOut)
-def get_track(track_id: int, db: Session = Depends(get_db)):
-    track = db.get(models.Track, track_id)
-    if not track:
-        raise HTTPException(status_code=404, detail="Композиция не найдена")
-    return track
 
-@router.delete("/tracks/{track_id}", status_code=204)
-def delete_track(track_id: int, db: Session = Depends(get_db)):
-    track = db.get(models.Track, track_id)
-    if not track:
-        raise HTTPException(status_code=404, detail="Композиция не найдена")
-    db.delete(track)
-    commit_changes(db)
-
-@router.post("/playlists", response_model=schemas.PlaylistOut, status_code=201)
-def create_playlist(data: schemas.PlaylistCreate, db: Session = Depends(get_db)):
-    if not db.get(models.User, data.user_id):
+@router.post("/playlists", response_model=PlaylistRead, status_code=status.HTTP_201_CREATED)
+def create_playlist(payload: PlaylistCreate, db: Session = Depends(get_db)):
+    if not db.query(User).filter(User.id == payload.user_id).first():
         raise HTTPException(status_code=404, detail="Пользователь не найден")
-    playlist = models.Playlist(**data.model_dump())
+    playlist = Playlist(**payload.model_dump())
     db.add(playlist)
-    commit_changes(db)
+    db.commit()
     db.refresh(playlist)
     return playlist
 
-@router.post("/playlists/{playlist_id}/tracks/{track_id}", status_code=200)
+
+@router.post("/playlists/{playlist_id}/tracks/{track_id}", response_model=PlaylistRead)
 def add_track_to_playlist(playlist_id: int, track_id: int, db: Session = Depends(get_db)):
-    playlist = db.get(models.Playlist, playlist_id)
-    track = db.get(models.Track, track_id)
+    playlist = db.query(Playlist).filter(Playlist.id == playlist_id).first()
+    track = db.query(Track).filter(Track.id == track_id).first()
     if not playlist or not track:
-        raise HTTPException(status_code=404, detail="Плейлист или композиция не найдены")
+        raise HTTPException(status_code=404, detail="Плейлист или трек не найден")
     if track not in playlist.tracks:
         playlist.tracks.append(track)
-        commit_changes(db)
-    return {"message": "Композиция добавлена в плейлист"}
-
-@router.delete("/playlists/{playlist_id}/tracks/{track_id}", status_code=204)
-def remove_track_from_playlist(playlist_id: int, track_id: int, db: Session = Depends(get_db)):
-    playlist = db.get(models.Playlist, playlist_id)
-    track = db.get(models.Track, track_id)
-    if not playlist or not track:
-        raise HTTPException(status_code=404, detail="Плейлист или композиция не найдены")
-    if track in playlist.tracks:
-        playlist.tracks.remove(track)
-        commit_changes(db)
-
-@router.get("/playlists/{playlist_id}/tracks", response_model=list[schemas.TrackOut])
-def get_playlist_tracks(playlist_id: int, db: Session = Depends(get_db)):
-    playlist = db.get(models.Playlist, playlist_id)
-    if not playlist:
-        raise HTTPException(status_code=404, detail="Плейлист не найден")
-    return playlist.tracks
+        db.commit()
+        db.refresh(playlist)
+    return playlist

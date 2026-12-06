@@ -1,20 +1,15 @@
 from fastapi import FastAPI
-from .database import Base, engine
-from .routers.catalog import router
+from app.routers import catalog
 
 app = FastAPI(
     title="MusicCatalog API",
-    description="REST API музыкального каталога: исполнители, композиции и плейлисты.",
+    description="Информационная система музыкального каталога (Лабораторная работа 1)",
     version="1.0.0",
 )
 
-Base.metadata.create_all(bind=engine)
-app.include_router(router, prefix="/api")
+app.include_router(catalog.router)
 
-@app.get("/")
-def root():
-    return {"message": "MusicCatalog API работает", "docs": "/docs"}
 
-@app.get("/health")
-def health():
+@app.get("/health", tags=["System"])
+def health_check():
     return {"status": "ok"}

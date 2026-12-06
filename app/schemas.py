@@ -1,49 +1,74 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from datetime import datetime
+from typing import List, Optional
+from pydantic import BaseModel, EmailStr, Field
+
 
 class UserCreate(BaseModel):
-    username: str = Field(min_length=3, max_length=50)
+    username: str = Field(..., min_length=3, max_length=100)
     email: EmailStr
+    password: str = Field(..., min_length=6)
 
-class UserOut(BaseModel):
+
+class UserRead(BaseModel):
     id: int
     username: str
     email: EmailStr
-    model_config = ConfigDict(from_attributes=True)
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
 
 class ArtistCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=150)
-    country: str | None = None
+    name: str = Field(..., min_length=1, max_length=150)
+    country: Optional[str] = None
+    bio: Optional[str] = None
 
-class ArtistOut(BaseModel):
+
+class ArtistRead(BaseModel):
     id: int
     name: str
-    country: str | None
-    model_config = ConfigDict(from_attributes=True)
+    country: Optional[str]
+    bio: Optional[str]
+
+    class Config:
+        from_attributes = True
+
 
 class TrackCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    album: str | None = None
-    release_year: int | None = Field(default=None, ge=1900, le=2100)
-    genre: str | None = None
     artist_id: int
+    title: str = Field(..., min_length=1, max_length=200)
+    genre: str = Field(..., min_length=1, max_length=80)
+    duration_sec: int = Field(..., gt=0)
+    release_year: Optional[int] = None
 
-class TrackOut(BaseModel):
+
+class TrackRead(BaseModel):
     id: int
-    title: str
-    album: str | None
-    release_year: int | None
-    genre: str | None
     artist_id: int
-    model_config = ConfigDict(from_attributes=True)
+    title: str
+    genre: str
+    duration_sec: int
+    release_year: Optional[int]
+
+    class Config:
+        from_attributes = True
+
 
 class PlaylistCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=120)
-    description: str | None = None
     user_id: int
+    title: str = Field(..., min_length=1, max_length=150)
+    is_public: bool = True
 
-class PlaylistOut(BaseModel):
+
+class PlaylistRead(BaseModel):
     id: int
-    title: str
-    description: str | None
     user_id: int
-    model_config = ConfigDict(from_attributes=True)
+    title: str
+    is_public: bool
+    created_at: datetime
+    tracks: List[TrackRead] = []
+
+    class Config:
+        from_attributes = True
