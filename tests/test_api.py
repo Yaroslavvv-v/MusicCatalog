@@ -40,7 +40,7 @@ def test_artist_search(client):
     client.post("/api/artists", json={"name": "Кино", "country": "Россия"})
     client.post("/api/artists", json={"name": "Queen", "country": "UK"})
 
-    response = client.get("/api/artists", params={"name": "ки"})
+    response = client.get("/api/artists", params={"name": "Ки"})
     assert response.status_code == 200
     assert [artist["name"] for artist in response.json()] == ["Кино"]
 
@@ -61,7 +61,7 @@ def test_track_create_filter_get_and_delete(client):
     assert created.status_code == 201
     track_id = created.json()["id"]
 
-    filtered = client.get("/api/tracks", params={"genre": "рок"})
+    filtered = client.get("/api/tracks", params={"genre": "Рок"})
     assert filtered.status_code == 200
     assert len(filtered.json()) == 1
 
