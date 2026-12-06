@@ -1,13 +1,19 @@
 from fastapi import FastAPI
+
 from app.routers import catalog
 
 app = FastAPI(
     title="MusicCatalog API",
-    description="Информационная система музыкального каталога (Лабораторная работа 1)",
-    version="1.0.0",
+    description="Музыкальный каталог: пользователи, JWT-авторизация, исполнители, треки и плейлисты.",
+    version="2.0.0",
 )
 
 app.include_router(catalog.router)
+
+
+@app.get("/", tags=["System"])
+def root():
+    return {"message": "MusicCatalog API", "docs": "/docs", "health": "/health"}
 
 
 @app.get("/health", tags=["System"])
