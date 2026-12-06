@@ -1,20 +1,52 @@
-# Логическая схема базы данных
+# Структура базы данных MusicCatalog
 
-## Сущности и атрибуты
+## Таблицы
 
-- users: id (PK), username (UNIQUE), email (UNIQUE)
-- artists: id (PK), name, country
-- tracks: id (PK), title, album, release_year, genre, artist_id (FK)
-- playlists: id (PK), title, description, user_id (FK)
-- playlist_tracks: playlist_id (PK, FK), track_id (PK, FK)
+### users
+- id — первичный ключ;
+- username — уникальный логин;
+- email — уникальный адрес электронной почты;
+- password_hash — bcrypt-хеш пароля, исходный пароль не сохраняется;
+- is_active — активность учётной записи;
+- is_admin — признак администратора;
+- created_at — дата создания.
+
+### artists
+- id — первичный ключ;
+- name — уникальное имя исполнителя;
+- country — страна;
+- bio — описание.
+
+### tracks
+- id — первичный ключ;
+- artist_id — внешний ключ на artists.id;
+- title — название трека;
+- genre — жанр;
+- duration_sec — длительность в секундах;
+- release_year — год выпуска.
+
+### playlists
+- id — первичный ключ;
+- user_id — внешний ключ на users.id;
+- title — название плейлиста;
+- description — описание;
+- is_public — признак публичного плейлиста;
+- created_at — дата создания.
+
+### playlist_tracks
+- playlist_id — внешний ключ на playlists.id;
+- track_id — внешний ключ на tracks.id;
+- added_at — дата добавления;
+- составной первичный ключ не допускает повторения одного трека в одном плейлисте.
+
+### revoked_tokens
+- jti — уникальный идентификатор отозванного JWT;
+- expires_at — время окончания действия токена.
 
 ## Связи
-- artists 1 — N tracks
-- users 1 — N playlists
-- playlists N — M tracks через playlist_tracks
+- artists 1:N tracks;
+- users 1:N playlists;
+- playlists N:M tracks через playlist_tracks.
 
-## Ограничения
-- Первичные ключи обеспечивают уникальную идентификацию записей.
-- Внешние ключи не позволяют ссылаться на отсутствующего исполнителя, пользователя или плейлист.
-- username и email уникальны.
-- Составной первичный ключ playlist_tracks не допускает повторного добавления одной песни в один плейлист.
+## Ограничения целостности
+Первичные ключи идентифицируют записи. Уникальные ограничения на users.username, users.email и artists.name предотвращают дубли. Внешние ключи не позволяют создавать треки без исполнителя и плейлисты без владельца. При удалении пользователя или плейлиста связанные записи очищаются каскадно.
