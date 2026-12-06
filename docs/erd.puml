@@ -1,0 +1,40 @@
+@startuml
+hide circle
+skinparam linetype ortho
+entity users {
+  * id : integer <<PK>>
+  --
+  username : varchar <<UNIQUE>>
+  email : varchar <<UNIQUE>>
+}
+entity artists {
+  * id : integer <<PK>>
+  --
+  name : varchar
+  country : varchar
+}
+entity tracks {
+  * id : integer <<PK>>
+  --
+  title : varchar
+  album : varchar
+  release_year : integer
+  genre : varchar
+  artist_id : integer <<FK>>
+}
+entity playlists {
+  * id : integer <<PK>>
+  --
+  title : varchar
+  description : text
+  user_id : integer <<FK>>
+}
+entity playlist_tracks {
+  * playlist_id : integer <<PK, FK>>
+  * track_id : integer <<PK, FK>>
+}
+artists ||--o{ tracks
+users ||--o{ playlists
+playlists ||--o{ playlist_tracks
+tracks ||--o{ playlist_tracks
+@enduml
