@@ -1,16 +1,25 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from ..database import get_db
 from .. import models, schemas
 
 router = APIRouter(tags=["Catalog"])
 
+
+def commit_changes(db: Session):
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Запись с такими данными уже существует или нарушено ограничение базы данных")
+
 @router.post("/users", response_model=schemas.UserOut, status_code=201)
 def create_user(data: schemas.UserCreate, db: Session = Depends(get_db)):
     user = models.User(**data.model_dump())
     db.add(user)
-    db.commit()
+    commit_changes(db)
     db.refresh(user)
     return user
 
@@ -22,7 +31,7 @@ def list_users(db: Session = Depends(get_db)):
 def create_artist(data: schemas.ArtistCreate, db: Session = Depends(get_db)):
     artist = models.Artist(**data.model_dump())
     db.add(artist)
-    db.commit()
+    commit_changes(db)
     db.refresh(artist)
     return artist
 
@@ -39,7 +48,7 @@ def create_track(data: schemas.TrackCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Исполнитель не найден")
     track = models.Track(**data.model_dump())
     db.add(track)
-    db.commit()
+    commit_changes(db)
     db.refresh(track)
     return track
 
@@ -74,7 +83,7 @@ def delete_track(track_id: int, db: Session = Depends(get_db)):
     if not track:
         raise HTTPException(status_code=404, detail="Композиция не найдена")
     db.delete(track)
-    db.commit()
+    commit_changes(db)
 
 @router.post("/playlists", response_model=schemas.PlaylistOut, status_code=201)
 def create_playlist(data: schemas.PlaylistCreate, db: Session = Depends(get_db)):
@@ -82,7 +91,7 @@ def create_playlist(data: schemas.PlaylistCreate, db: Session = Depends(get_db))
         raise HTTPException(status_code=404, detail="Пользователь не найден")
     playlist = models.Playlist(**data.model_dump())
     db.add(playlist)
-    db.commit()
+    commit_changes(db)
     db.refresh(playlist)
     return playlist
 
@@ -94,7 +103,7 @@ def add_track_to_playlist(playlist_id: int, track_id: int, db: Session = Depends
         raise HTTPException(status_code=404, detail="Плейлист или композиция не найдены")
     if track not in playlist.tracks:
         playlist.tracks.append(track)
-        db.commit()
+        commit_changes(db)
     return {"message": "Композиция добавлена в плейлист"}
 
 @router.delete("/playlists/{playlist_id}/tracks/{track_id}", status_code=204)
@@ -105,7 +114,7 @@ def remove_track_from_playlist(playlist_id: int, track_id: int, db: Session = De
         raise HTTPException(status_code=404, detail="Плейлист или композиция не найдены")
     if track in playlist.tracks:
         playlist.tracks.remove(track)
-        db.commit()
+        commit_changes(db)
 
 @router.get("/playlists/{playlist_id}/tracks", response_model=list[schemas.TrackOut])
 def get_playlist_tracks(playlist_id: int, db: Session = Depends(get_db)):
