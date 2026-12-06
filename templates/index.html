@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MusicCatalog</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">MusicCatalog</a>
+    <nav><a href="#catalog">Каталог</a><a href="#playlists">Мои плейлисты</a><button id="logout-button" class="button secondary hidden">Выйти</button></nav>
+  </header>
+  <main class="container">
+    <section class="hero">
+      <p class="eyebrow">ТВОЯ МУЗЫКА В ОДНОМ МЕСТЕ</p>
+      <h1>Открой свой музыкальный каталог</h1>
+      <p>Находи исполнителей и треки, собирай любимые композиции в плейлисты.</p>
+      <p id="status" class="status" role="status">Войди или зарегистрируйся, чтобы создавать плейлисты.</p>
+    </section>
+    <section class="auth-grid" id="auth">
+      <form id="login-form" class="panel">
+        <h2>Вход</h2>
+        <label>Email<input name="email" type="email" required autocomplete="email"></label>
+        <label>Пароль<input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="button" type="submit">Войти</button>
+      </form>
+      <form id="register-form" class="panel">
+        <h2>Регистрация</h2>
+        <label>Имя пользователя<input name="username" minlength="3" maxlength="100" required></label>
+        <label>Email<input name="email" type="email" required autocomplete="email"></label>
+        <label>Пароль<input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+        <button class="button" type="submit">Создать аккаунт</button>
+      </form>
+    </section>
+    <section id="catalog" class="section">
+      <div class="section-heading"><div><p class="eyebrow">СЛУШАЙ И ОТКРЫВАЙ</p><h2>Каталог треков</h2></div><input id="search" class="search" placeholder="Поиск по названию"></div>
+      <div id="tracks" class="track-list"><p class="muted">Загрузка каталога…</p></div>
+    </section>
+    <section id="playlists" class="section">
+      <div class="section-heading"><div><p class="eyebrow">ТВОЯ КОЛЛЕКЦИЯ</p><h2>Мои плейлисты</h2></div></div>
+      <form id="playlist-form" class="inline-form"><input name="title" placeholder="Название плейлиста" required maxlength="150"><button class="button" type="submit">Создать</button></form>
+      <div id="playlists-list" class="playlist-list"><p class="muted">Войди, чтобы увидеть плейлисты.</p></div>
+    </section>
+  </main>
+  <footer><span>MusicCatalog · Учебный проект</span><a href="/docs">Документация API</a></footer>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
