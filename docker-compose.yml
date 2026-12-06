@@ -1,18 +1,35 @@
-version: '3.8'
-
 services:
   db:
-    build: .
-    container_name: music_catalog_db
+    image: postgres:17-alpine
+    container_name: musiccatalog-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-music_catalog}
       POSTGRES_USER: ${POSTGRES_USER:-music_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-music_pass}
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-music_user} -d ${POSTGRES_DB:-music_catalog}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: .
+    container_name: musiccatalog-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-music_user}:${POSTGRES_PASSWORD:-music_pass}@db:5432/${POSTGRES_DB:-music_catalog}
+      JWT_SECRET: ${JWT_SECRET:-replace-this-with-a-long-random-secret}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-60}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   postgres_data:
