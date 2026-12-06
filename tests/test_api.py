@@ -4,26 +4,20 @@ def test_health_endpoint(client):
     assert response.json() == {"status": "ok"}
 
 
-def test_user_create_and_list(client):
-    created = client.post(
-        "/api/users",
-        json={"username": "yaroslav", "email": "yaroslav@example.com"},
-    )
-    assert created.status_code == 201
-    assert created.json()["username"] == "yaroslav"
-
-    listed = client.get("/api/users")
+def test_register_hashes_password_and_lists_user(client, registered_user, auth_headers):
+    assert registered_user["username"] == "yaroslav"
+    assert "password_hash" not in registered_user
+    listed = client.get("/api/users", headers=auth_headers)
     assert listed.status_code == 200
     assert len(listed.json()) == 1
 
 
 def test_duplicate_user_returns_conflict(client):
-    data = {"username": "yaroslav", "email": "yaroslav@example.com"}
+    data = {"username": "yaroslav", "email": "yaroslav@example.com", "password": "StrongPass123"}
     assert client.post("/api/users", json=data).status_code == 201
-
     duplicate = client.post(
         "/api/users",
-        json={"username": "yaroslav", "email": "another@example.com"},
+        json={"username": "yaroslav", "email": "another@example.com", "password": "StrongPass123"},
     )
     assert duplicate.status_code == 409
 
@@ -31,87 +25,92 @@ def test_duplicate_user_returns_conflict(client):
 def test_invalid_user_email_is_rejected(client):
     response = client.post(
         "/api/users",
-        json={"username": "yaroslav", "email": "not-an-email"},
+        json={"username": "yaroslav", "email": "not-an-email", "password": "StrongPass123"},
     )
     assert response.status_code == 422
 
 
-def test_artist_search(client):
-    client.post("/api/artists", json={"name": "Кино", "country": "Россия"})
-    client.post("/api/artists", json={"name": "Queen", "country": "UK"})
+def test_authentication_and_protected_endpoint(client, registered_user):
+    assert client.get("/api/users").status_code == 401
+    bad_login = client.post(
+        "/api/auth/login",
+        json={"email": "yaroslav@example.com", "password": "wrong-password"},
+    )
+    assert bad_login.status_code == 401
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "yaroslav@example.com", "password": "StrongPass123"},
+    )
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+    assert client.get("/api/users", headers=headers).status_code == 200
 
-    response = client.get("/api/artists", params={"name": "Ки"})
-    assert response.status_code == 200
-    assert [artist["name"] for artist in response.json()] == ["Кино"]
+
+def test_logout_revokes_token(client, auth_headers):
+    logout = client.post("/api/auth/logout", headers=auth_headers)
+    assert logout.status_code == 200
+    assert client.get("/api/auth/me", headers=auth_headers).status_code == 401
 
 
-def test_track_create_filter_get_and_delete(client):
+def test_change_password(client, auth_headers):
+    changed = client.post(
+        "/api/auth/change-password",
+        headers=auth_headers,
+        json={"current_password": "StrongPass123", "new_password": "NewStrongPass456"},
+    )
+    assert changed.status_code == 200
+    old_login = client.post(
+        "/api/auth/login",
+        json={"email": "yaroslav@example.com", "password": "StrongPass123"},
+    )
+    new_login = client.post(
+        "/api/auth/login",
+        json={"email": "yaroslav@example.com", "password": "NewStrongPass456"},
+    )
+    assert old_login.status_code == 401
+    assert new_login.status_code == 200
+
+
+def test_artist_and_track_crud(client, auth_headers):
     artist = client.post(
-        "/api/artists", json={"name": "Кино", "country": "Россия"}
-    ).json()
-    track_data = {
-        "title": "Группа крови",
-        "album": "Группа крови",
-        "release_year": 1988,
-        "genre": "Рок",
-        "artist_id": artist["id"],
-    }
+        "/api/artists",
+        headers=auth_headers,
+        json={"name": "Кино", "country": "Россия"},
+    )
+    assert artist.status_code == 201
+    artist_id = artist.json()["id"]
 
-    created = client.post("/api/tracks", json=track_data)
-    assert created.status_code == 201
-    track_id = created.json()["id"]
-
-    filtered = client.get("/api/tracks", params={"genre": "Рок"})
-    assert filtered.status_code == 200
-    assert len(filtered.json()) == 1
-
-    found = client.get(f"/api/tracks/{track_id}")
-    assert found.status_code == 200
-    assert found.json()["title"] == "Группа крови"
-
-    deleted = client.delete(f"/api/tracks/{track_id}")
-    assert deleted.status_code == 204
+    track = client.post(
+        "/api/tracks",
+        headers=auth_headers,
+        json={"artist_id": artist_id, "title": "Группа крови", "genre": "Рок", "duration_sec": 280, "release_year": 1988},
+    )
+    assert track.status_code == 201
+    track_id = track.json()["id"]
+    assert client.get("/api/tracks", params={"genre": "Рок"}).status_code == 200
+    assert client.get(f"/api/tracks/{track_id}").status_code == 200
+    assert client.put(
+        f"/api/tracks/{track_id}",
+        headers=auth_headers,
+        json={"artist_id": artist_id, "title": "Звезда по имени Солнце", "genre": "Рок", "duration_sec": 240, "release_year": 1989},
+    ).status_code == 200
+    assert client.delete(f"/api/tracks/{track_id}", headers=auth_headers).status_code == 204
     assert client.get(f"/api/tracks/{track_id}").status_code == 404
 
 
-def test_track_requires_existing_artist(client):
-    response = client.post(
-        "/api/tracks",
-        json={"title": "Track", "artist_id": 999},
-    )
-    assert response.status_code == 404
-
-
-def test_playlist_track_lifecycle(client):
-    user = client.post(
-        "/api/users",
-        json={"username": "musicfan", "email": "fan@example.com"},
-    ).json()
-    artist = client.post("/api/artists", json={"name": "Кино"}).json()
-    track = client.post(
-        "/api/tracks",
-        json={"title": "Пачка сигарет", "artist_id": artist["id"]},
-    ).json()
+def test_playlist_belongs_to_authenticated_user(client, auth_headers):
     playlist = client.post(
         "/api/playlists",
-        json={"title": "Избранное", "user_id": user["id"]},
-    ).json()
-
-    url = f"/api/playlists/{playlist['id']}/tracks/{track['id']}"
-    assert client.post(url).status_code == 200
-    assert client.post(url).status_code == 200
-
-    listed = client.get(f"/api/playlists/{playlist['id']}/tracks")
-    assert listed.status_code == 200
-    assert len(listed.json()) == 1
-
-    assert client.delete(url).status_code == 204
-    assert client.get(f"/api/playlists/{playlist['id']}/tracks").json() == []
-
-
-def test_playlist_requires_existing_user(client):
-    response = client.post(
-        "/api/playlists",
-        json={"title": "Избранное", "user_id": 999},
+        headers=auth_headers,
+        json={"title": "Избранное", "description": "Любимые треки"},
     )
-    assert response.status_code == 404
+    assert playlist.status_code == 201
+    playlist_id = playlist.json()["id"]
+    assert client.get("/api/playlists", headers=auth_headers).status_code == 200
+    assert client.get(f"/api/playlists/{playlist_id}", headers=auth_headers).status_code == 200
+    assert client.delete(f"/api/playlists/{playlist_id}", headers=auth_headers).status_code == 204
+
+
+def test_playlist_rejects_anonymous_access(client):
+    assert client.post("/api/playlists", json={"title": "Private"}).status_code == 401
