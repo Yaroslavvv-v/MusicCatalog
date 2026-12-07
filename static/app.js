@@ -61,7 +61,7 @@ async function loadPlaylists() {
 }
 document.querySelector("#login-form").addEventListener("submit", async event => {
   event.preventDefault();
-  const data = Object.fromEntries(new FormData(event.currentTarget));
+  const form = event.currentTarget; const data = Object.fromEntries(new FormData(form));
   try {
     const result = await api("/api/auth/login", { method: "POST", body: JSON.stringify(data) });
     localStorage.setItem(tokenKey, result.access_token);
@@ -72,19 +72,19 @@ document.querySelector("#login-form").addEventListener("submit", async event => 
 });
 document.querySelector("#register-form").addEventListener("submit", async event => {
   event.preventDefault();
-  const data = Object.fromEntries(new FormData(event.currentTarget));
+  const form = event.currentTarget; const data = Object.fromEntries(new FormData(form));
   try {
     await api("/api/users", { method: "POST", body: JSON.stringify(data) });
     showStatus("Аккаунт создан. Теперь войди.");
-    event.currentTarget.reset();
+    form.reset();
   } catch (error) { showStatus(error.message, true); }
 });
 document.querySelector("#playlist-form").addEventListener("submit", async event => {
   event.preventDefault();
-  const data = Object.fromEntries(new FormData(event.currentTarget));
+  const form = event.currentTarget; const data = Object.fromEntries(new FormData(form));
   try {
     await api("/api/playlists", { method: "POST", body: JSON.stringify(data) });
-    event.currentTarget.reset();
+    form.reset();
     showStatus("Плейлист создан.");
     await loadPlaylists();
   } catch (error) { showStatus(error.message, true); }
