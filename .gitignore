@@ -27,3 +27,12 @@ Thumbs.db
 
 # Local test databases
 *.db
+# Logs and build artifacts
+logs/
+*.log
+dist/
+build/
+*.egg-info/
+
+# Local Docker configuration
+docker-compose.override.yml
