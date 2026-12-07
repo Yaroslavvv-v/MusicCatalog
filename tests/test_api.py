@@ -121,3 +121,61 @@ def test_playlist_belongs_to_authenticated_user(client, auth_headers):
 
 def test_playlist_rejects_anonymous_access(client):
     assert client.post("/api/playlists", json={"title": "Private"}).status_code == 401
+
+
+def test_user_can_update_profile_and_delete_account(client, auth_headers):
+    updated = client.put(
+        "/api/users/me",
+        headers=auth_headers,
+        json={"username": "new_yaroslav"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["username"] == "new_yaroslav"
+
+    deleted = client.request(
+        "DELETE",
+        "/api/users/me",
+        headers=auth_headers,
+        json={"password": "StrongPass123"},
+    )
+    assert deleted.status_code == 204
+    assert client.get("/api/auth/me", headers=auth_headers).status_code == 401
+
+
+def test_playlist_can_add_and_remove_track(client, auth_headers):
+    artist = client.post(
+        "/api/artists",
+        headers=auth_headers,
+        json={"name": "Queen"},
+    ).json()
+    track = client.post(
+        "/api/tracks",
+        headers=auth_headers,
+        json={
+            "artist_id": artist["id"],
+            "title": "Don't Stop Me Now",
+            "genre": "Рок",
+            "duration_sec": 209,
+            "release_year": 1978,
+        },
+    ).json()
+    playlist = client.post(
+        "/api/playlists",
+        headers=auth_headers,
+        json={"title": "Rock"},
+    ).json()
+
+    url = f"/api/playlists/{playlist['id']}/tracks/{track['id']}"
+    added = client.post(url, headers=auth_headers)
+    assert added.status_code == 200
+    assert len(added.json()["tracks"]) == 1
+    assert client.post(url, headers=auth_headers).status_code == 200
+
+    removed = client.delete(url, headers=auth_headers)
+    assert removed.status_code == 204
+    refreshed = client.get(
+        f"/api/playlists/{playlist['id']}",
+        headers=auth_headers,
+    )
+    assert refreshed.status_code == 200
+    assert refreshed.json()["tracks"] == []
