@@ -1,7 +1,7 @@
 import os
 
 os.environ["DATABASE_URL"] = "sqlite:///./music_catalog_test.db"
-os.environ["JWT_SECRET"] = "test-secret-key"
+os.environ["JWT_SECRET"] = "musiccatalog-test-secret-key-for-hs256"
 
 import pytest
 from fastapi.testclient import TestClient
