@@ -1,0 +1,43 @@
+name: Docker Integration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  docker-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        run: docker compose config
+
+      - name: Build and start all services
+        run: docker compose up -d --build
+
+      - name: Check web application and API
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://localhost:8080/ > /dev/null
+          curl -fsS http://localhost:8080/docs > /dev/null
+
+      - name: Show service status
+        if: always()
+        run: docker compose ps
+
+      - name: Show backend logs on failure
+        if: failure()
+        run: docker compose logs backend db frontend
+
+      - name: Stop services
+        if: always()
+        run: docker compose down -v
