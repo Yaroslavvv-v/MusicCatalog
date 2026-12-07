@@ -21,14 +21,17 @@ jobs:
 
       - name: Check web application and API
         run: |
-          for attempt in $(seq 1 30); do
-            if curl -fsS http://localhost:8080/health; then
+          ready=0
+          for attempt in $(seq 1 20); do
+            if curl --connect-timeout 2 --max-time 5 -fsS http://localhost:8080/health; then
+              ready=1
               break
             fi
             sleep 2
           done
-          curl -fsS http://localhost:8080/ > /dev/null
-          curl -fsS http://localhost:8080/docs > /dev/null
+          test "$ready" -eq 1
+          curl --connect-timeout 2 --max-time 5 -fsS http://localhost:8080/ > /dev/null
+          curl --connect-timeout 2 --max-time 5 -fsS http://localhost:8080/docs > /dev/null
 
       - name: Show service status
         if: always()
