@@ -21,6 +21,8 @@ from app.schemas import (
     TrackRead,
     UserCreate,
     UserRead,
+    UserUpdate,
+    AccountDelete,
 )
 from app.security import (
     ACCESS_TOKEN_MINUTES,
@@ -135,6 +137,42 @@ def change_password(
 @router.get("/users", response_model=List[UserRead])
 def list_users(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return db.query(User).order_by(User.id).all()
+
+
+@router.put("/users/me", response_model=UserRead)
+def update_my_profile(
+    payload: UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    changes = {key: value for key, value in payload.model_dump(exclude_unset=True).items() if value is not None}
+    if not changes:
+        raise HTTPException(status_code=400, detail="Не указаны данные для изменения")
+    if "username" in changes and db.query(User).filter(
+        User.username == changes["username"], User.id != current_user.id
+    ).first():
+        raise HTTPException(status_code=409, detail="Такой логин уже занят")
+    if "email" in changes and db.query(User).filter(
+        User.email == changes["email"], User.id != current_user.id
+    ).first():
+        raise HTTPException(status_code=409, detail="Такой email уже используется")
+    for key, value in changes.items():
+        setattr(current_user, key, value)
+    commit_or_conflict(db)
+    db.refresh(current_user)
+    return current_user
+
+
+@router.delete("/users/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    payload: AccountDelete,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not verify_password(payload.password, current_user.password_hash):
+        raise HTTPException(status_code=400, detail="Пароль указан неверно")
+    db.delete(current_user)
+    commit_or_conflict(db)
 
 
 @router.get("/artists", response_model=List[ArtistRead])
